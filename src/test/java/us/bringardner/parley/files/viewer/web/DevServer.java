@@ -39,6 +39,33 @@ public class DevServer {
 		sample(home);
 		String token = UUID.randomUUID().toString();
 		FileSource root = new ConfinedFileSourceFactory(FileSource.of(home)).createFileSource("/");
+		// (a made-up sftp server "ssh.example" whose key must be trusted first: to try the Trust dialog)
+		boolean[] trusted = { false };
+		ConnectPolicy connect = new ConnectPolicy() {
+			@Override
+			public List<String> getSchemes() {
+				return java.util.Arrays.asList("ftp", "sftp");
+			}
+
+			@Override
+			public FileConnection connect(String scheme, String host, int port, String user, char[] password, String path) throws java.io.IOException {
+				if( scheme.equals("sftp") && !trusted[0] ) {
+					throw new UntrustedHostKeyException("The key of " + host + " is not trusted yet");
+				}
+				return new FileConnection(root, null);
+			}
+
+			@Override
+			public HostKeyOffer fetchHostKey(String scheme, String host, int port) {
+				return scheme.equals("sftp") ? new HostKeyOffer(host, port == 0 ? 22 : port, "ssh-ed25519",
+						"SHA256:3tYb2kYq0n0XyWfG0Zl5gQe7rYtJfX1m9Ek4s8lHq2A", trusted[0] ? HostKeyOffer.State.TRUSTED : HostKeyOffer.State.UNKNOWN) : null;
+			}
+
+			@Override
+			public void trustHostKey(String scheme, String host, int port, String fingerprint) {
+				trusted[0] = true;
+			}
+		};
 		FilesHost host = (HttpServletRequest req) -> new FilesAccess() {
 			@Override
 			public String getUser() {
@@ -53,6 +80,11 @@ public class DevServer {
 			@Override
 			public List<FileRoot> getRoots() {
 				return Collections.singletonList(new FileRoot("Files", root, false));
+			}
+
+			@Override
+			public ConnectPolicy getConnectPolicy() {
+				return connect;
 			}
 
 			@Override

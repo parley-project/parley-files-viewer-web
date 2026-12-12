@@ -107,6 +107,10 @@ JSON at `<path>/api/<action>`. Reading is GET (the session cookie is enough): `s
 - Connect is off unless the host's `FilesAccess` gives a `ConnectPolicy`; the web server opens the connection, so the host
   must decide which hosts a user may reach. The viewer never keeps a password and closes a connection when the login
   session ends.
+- An ssh server's key: `ConnectPolicy.connect` throws `UntrustedHostKeyException` when the key isn't one the host trusts;
+  the page then asks `fetchHostKey` (the action `hostkey`) for the key, shows its fingerprint, and on Trust calls
+  `trustHostKey` (the action `trust`) and connects again. The host fetches the key again in `trustHostKey` and adds it
+  only if the fingerprint is the one the user was shown; a changed key is reported, never replaced.
 
 ## Building and trying it
 
