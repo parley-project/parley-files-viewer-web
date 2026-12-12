@@ -545,6 +545,12 @@ public final class FilesServlet extends HttpServlet {
 		case "connect":
 			connect(c);
 			return;
+		case "hostkey":
+			hostKey(c, false);
+			return;
+		case "trust":
+			hostKey(c, true);
+			return;
 		default:
 			break;
 		}
@@ -799,6 +805,9 @@ public final class FilesServlet extends HttpServlet {
 		FileConnection connection;
 		try {
 			connection = policy.connect(scheme, host, (int) num(b, "port", 0), str(b, "user", null), secret, str(b, "path", null));
+		} catch (UntrustedHostKeyException e) {
+			// (the page asks the user about the key, then connects again)
+			throw new ApiException(409, message(e), ParleyJson.object().put("error", message(e)).put("hostKey", true).build());
 		} finally {
 			if( secret != null ) {
 				Arrays.fill(secret, '\0');
@@ -814,6 +823,39 @@ public final class FilesServlet extends HttpServlet {
 			throw new ApiException(401, "Your session has ended");
 		}
 		send(c.resp, 200, ParleyJson.object().put("id", v.id).put("name", v.name).build());
+	}
+
+	/** the key a server offers (trust = false), or trusting it (trust = true) once the user has compared the fingerprint */
+	private void hostKey(Context c, boolean trust) throws IOException, ApiException {
+		ConnectPolicy policy = c.access.getConnectPolicy();
+		if( policy == null ) {
+			throw new ApiException(403, "You may not connect to other file systems here");
+		}
+		JsonValue b = c.body();
+		String scheme = str(b, "scheme", "");
+		if( !policy.getSchemes().contains(scheme) ) {
+			throw new ApiException(400, "Not a kind of connection offered here: "+scheme);
+		}
+		String host = str(b, "host", "").trim();
+		if( host.isEmpty() ) {
+			throw new ApiException(400, "Say which server");
+		}
+		int port = (int) num(b, "port", 0);
+		if( trust ) {
+			String fingerprint = str(b, "fingerprint", "");
+			if( fingerprint.isEmpty() ) {
+				throw new ApiException(400, "Say which fingerprint you were shown");
+			}
+			policy.trustHostKey(scheme, host, port, fingerprint);
+			send(c.resp, 200, ParleyJson.object().put("trusted", true).build());
+			return;
+		}
+		HostKeyOffer offer = policy.fetchHostKey(scheme, host, port);
+		if( offer == null ) {
+			throw new ApiException(400, "A "+scheme+" server has no key to trust");
+		}
+		send(c.resp, 200, ParleyJson.object().put("host", offer.getHost()).put("port", offer.getPort()).put("type", offer.getType())
+				.put("fingerprint", offer.getFingerprint()).put("state", offer.getState().name().toLowerCase(Locale.ROOT)).build());
 	}
 
 	private void addFavorite(Context c, JsonValue b) throws IOException, ApiException {

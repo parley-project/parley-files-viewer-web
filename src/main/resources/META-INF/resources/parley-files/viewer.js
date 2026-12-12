@@ -729,13 +729,42 @@
 					pass.value = '';
 					lastConnection[r.id] = { scheme: body.scheme, host: body.host, port: body.port, user: body.user };
 					return get('session').then(function (s) { session = s; csrf = s.csrf; d.close(); return open(r.id, '/'); });
-				}, function (e) { go.disabled = false; msg.className = 'grow error'; msg.textContent = e.message; });
+				}, function (e) {
+					go.disabled = false; msg.className = 'grow error'; msg.textContent = e.message;
+					if (e.status === 409 && e.data && e.data.hostKey) {
+						// the server's key is not one the host trusts: show its fingerprint and ask
+						msg.textContent = '';
+						trustKey(body, function () { go.click(); });
+					}
+				});
 			});
 			var d = dialog('Connect to a server', [el('label', {}, ['Kind', scheme]), el('div', { class: 'row' }, [el('label', {}, ['Server', hostIn]), el('label', {}, ['Port', port])]),
 				el('div', { class: 'row' }, [el('label', {}, ['User', user]), el('label', {}, ['Password', pass])]), el('label', {}, ['Start in folder', start])],
 				bar2([msg, go, button('Cancel', function () { d.close(); })]));
 			(f && f.host ? pass : hostIn).focus();
 			d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName !== 'SELECT') { ev.preventDefault(); go.click(); } });
+		}
+		/** shows the fingerprint of the key a server offers; Trust adds it to the host's trusted keys, then again() connects */
+		function trustKey(body, again) {
+			var req = { scheme: body.scheme, host: body.host, port: body.port };
+			post('hostkey', req).then(function (k) {
+				var where = k.host + (k.port && k.port !== 22 ? ':' + k.port : '');
+				var changed = k.state === 'changed', trusted = k.state === 'trusted';
+				var text = changed
+					? where + ' offers a key that is not the one trusted before: ' + k.type + ' ' + k.fingerprint + '. The server may have been replaced, or someone may be pretending to be it. It is not changed here: ask the server\'s owner.'
+					: trusted ? where + ' is trusted already (' + k.type + ' ' + k.fingerprint + ').'
+					: where + ' offers the key ' + k.type + ' ' + k.fingerprint + '. Compare it with the server\'s own fingerprint before you trust it.';
+				var msg = el('span', { class: 'grow error', role: 'alert' });
+				var ok = button(trusted ? 'Connect' : 'Trust', function () {
+					ok.disabled = true;
+					if (trusted) { dlg.close(); again(); return; }
+					post('trust', { scheme: body.scheme, host: body.host, port: body.port, fingerprint: k.fingerprint }).then(function () {
+						dlg.close(); again();
+					}, function (e) { ok.disabled = false; msg.textContent = e.message; });
+				});
+				if (changed) { ok.hidden = true; }
+				var dlg = dialog('Trust this server?', [el('p', { text: text, class: 'pfv-fingerprint' })], bar2([msg, ok, button(changed ? 'Close' : 'Cancel', function () { dlg.close(); })]));
+			}, failed);
 		}
 		function disconnect(v) {
 			post('disconnect', { v: v.id }).then(function () { return get('session'); }).then(function (s) {

@@ -47,4 +47,29 @@ public interface ConnectPolicy {
 	 * @throws IOException with the reason the user may be told (refused host, wrong password, untrusted key ...)
 	 */
 	FileConnection connect(String scheme, String host, int port, String user, char[] password, String path) throws IOException;
+
+	/**
+	 * The key an ssh server offers, so the user can compare its fingerprint before trusting it. The host applies its
+	 * own rule for which servers may be reached, as for {@link #connect}. Nothing is sent to the server but the
+	 * start of the ssh handshake.
+	 *
+	 * @param scheme one of {@link #getSchemes()}
+	 * @param port   the server's port, or 0 for the protocol's own
+	 * @return the key and what the host's list says about it, or null when the protocol has no keys to trust
+	 * @throws IOException with the reason the user may be told
+	 */
+	default HostKeyOffer fetchHostKey(String scheme, String host, int port) throws IOException {
+		return null;
+	}
+
+	/**
+	 * Adds a server's key to the host's trusted keys. The host fetches the key again and adds it only if its
+	 * fingerprint is the one the user was shown and the server is not trusted with another key.
+	 *
+	 * @param fingerprint the fingerprint the user was shown
+	 * @throws IOException with the reason: the key changed, the server is trusted with another key, ...
+	 */
+	default void trustHostKey(String scheme, String host, int port, String fingerprint) throws IOException {
+		throw new IOException("Keys of servers can't be trusted here");
+	}
 }

@@ -69,6 +69,7 @@ public class FilesServletTest {
 	private File home;
 	private volatile boolean connectOpened;
 	private volatile boolean connectClosed;
+	private volatile boolean keyTrusted;
 
 	/** the host: anyone with the header X-Test-User is logged in; "guest" gets a read-only view */
 	private FilesAccess accessOf(HttpServletRequest req) {
@@ -105,12 +106,32 @@ public class FilesServletTest {
 				return new ConnectPolicy() {
 					@Override
 					public List<String> getSchemes() {
-						return Arrays.asList("ftp");
+						return Arrays.asList("ftp", "sftp");
+					}
+
+					@Override
+					public HostKeyOffer fetchHostKey(String scheme, String host, int hostPort) throws IOException {
+						if( !scheme.equals("sftp") ) {
+							return null;
+						}
+						return new HostKeyOffer(host, hostPort == 0 ? 22 : hostPort, "ssh-ed25519", "SHA256:abc123",
+								keyTrusted ? HostKeyOffer.State.TRUSTED : HostKeyOffer.State.UNKNOWN);
+					}
+
+					@Override
+					public void trustHostKey(String scheme, String host, int hostPort, String fingerprint) throws IOException {
+						if( !fingerprint.equals("SHA256:abc123") ) {
+							throw new IOException("The key of "+host+" is not the one you were shown");
+						}
+						keyTrusted = true;
 					}
 
 					@Override
 					public FileConnection connect(String scheme, String host, int hostPort, String user, char[] password, String path) throws IOException {
-						if( !host.equals("good.example") ) {
+						if( scheme.equals("sftp") && host.equals("ssh.example") && !keyTrusted ) {
+							throw new UntrustedHostKeyException("The host key of "+host+" isn't trusted");
+						}
+						if( !host.equals("good.example") && !host.equals("ssh.example") ) {
 							throw new IOException("Not a server you may use");
 						}
 						connectOpened = true;
@@ -233,6 +254,28 @@ public class FilesServletTest {
 		assertTrue(r.body().contains("data.bin"));
 		assertEquals(200, get("text?v=r0&path=/a.txt", "tony").statusCode());
 		assertEquals(404, get("text?v=r0&path=/missing.txt", "tony").statusCode());
+	}
+
+	@Test
+	public void aServerWhoseKeyIsNotTrustedIsConnectedAfterTheUserTrustsTheKey() throws Exception {
+		String ssh = "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"user\":\"u\",\"password\":\"p\"}";
+		HttpResponse<String> first = post("connect", "admin", ssh);
+		assertEquals(409, first.statusCode());
+		assertTrue(json(first).get("hostKey").bool(), "the page is told to ask about the key");
+		JsonValue offer = json(post("hostkey", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\"}"));
+		assertEquals("SHA256:abc123", offer.get("fingerprint").string());
+		assertEquals("unknown", offer.get("state").string());
+		assertEquals(22L, offer.get("port").toLong());
+		assertEquals(400, post("trust", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"fingerprint\":\"SHA256:other\"}").statusCode(),
+				"a fingerprint that was not shown is refused");
+		assertEquals(409, post("connect", "admin", ssh).statusCode(), "still not trusted");
+		assertEquals(200, post("trust", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"fingerprint\":\"SHA256:abc123\"}").statusCode());
+		HttpResponse<String> ok = post("connect", "admin", ssh);
+		assertEquals(200, ok.statusCode());
+		assertEquals(200, post("disconnect", "admin", "{\"v\":\""+json(ok).get("id").string()+"\"}").statusCode());
+		assertEquals(400, post("hostkey", "admin", "{\"scheme\":\"ftp\",\"host\":\"good.example\"}").statusCode(), "ftp has no key");
+		assertEquals(403, post("hostkey", "tony", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\"}").statusCode(), "no Connect, no key lookup");
+		assertEquals(403, post("trust", "tony", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"fingerprint\":\"SHA256:abc123\"}").statusCode());
 	}
 
 	@Test

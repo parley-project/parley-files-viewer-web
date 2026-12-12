@@ -78,3 +78,6 @@ body.pfv-compact .pfv-table td { padding: .1em .5em; }
 	.pfv-panes.show-places .pfv-main { display: none; }
 	.pfv-table .optional { display: none; }
 }
+
+/* the fingerprint of a server's key: long, no spaces */
+.pfv-fingerprint { overflow-wrap: anywhere; max-width: 34em; }
