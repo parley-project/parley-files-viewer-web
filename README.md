@@ -23,7 +23,7 @@ What the Swing viewer does, as far as a browser can:
 - view an image; edit a text file (UTF-8; if someone else changes it while it is open, saving says so first)
 - compress to zip; expand zip, tar, tar.gz ...
 - search below a folder: name (`*` and `?`), kind, size, date, the text a file holds
-- properties, Favorites, the Look & feel dialog (themes, fonts, text size, list density, hidden files)
+- properties, Favorites; the page takes the host's Parley look (theme, fonts) and has no Look & feel button of its own
 - Connect to a server (ftp, sftp, webdav ...), **only if the host allows it**
 
 Left out, because they are for a desktop: Open With, Terminal, Print, the start directory.

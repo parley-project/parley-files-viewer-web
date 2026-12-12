@@ -13,8 +13,7 @@
   replace, keep both or skip), drag a row onto a folder to move it, upload (a button, or drop files on the table), download
   (a folder or several files as a zip), view an image, edit a text file (a change made by someone else while it is open is
   noticed), compress to zip and expand (zip, tar, tar.gz ...), search (name with `*` and `?`, kind, size, date, the text a
-  file holds), properties, Favorites, and the Parley look and feel dialog (themes, fonts, text size, list density, hidden
-  files). Open With, Terminal, Print and the start directory are left out: they are for a desktop.
+  file holds), properties, Favorites. The page takes the host's Parley look (theme, fonts); it has no Look & feel button of its own. Open With, Terminal, Print and the start directory are left out: they are for a desktop.
 - **Connect to other file systems is off unless the host turns it on** (`FilesAccess.getConnectPolicy()`): the host
   decides the protocols and hosts and opens the connection (`ConnectPolicy`); a connection is closed when the login session
   ends. A favorite never keeps a password.

@@ -27,7 +27,7 @@
 		var treeCache = {};           // volume + path -> loaded folder names
 		var $ = function (sel, el) { return (el || host).querySelector(sel); };
 
-		// ------------------------------------------------------------ look and feel
+		// ------------------------------------------------------------ look and feel (the host's theme applies; the viewer has no button for it)
 		var look = typeof ParleyLook === 'undefined' ? null : ParleyLook;
 		if (look) {
 			look.init({
@@ -41,9 +41,6 @@
 						options: [{ value: 'hide', label: 'Hide them' }, { value: 'show', label: 'Show them' }],
 						apply: function (value) { showHidden = value === 'show'; if (volume) { render(); } } }
 				]
-			}).then(function () {
-				var slot = $('.pfv-look');
-				if (slot) { slot.appendChild(look.button()); }
 			});
 		}
 
@@ -178,7 +175,6 @@
 		var spacer = el('span', { class: 'grow' });
 		bar.appendChild(spacer);
 		bar.appendChild(el('span', { class: 'pfv-who' }));
-		bar.appendChild(el('span', { class: 'pfv-look' }));
 
 		function buildGo(list) {
 			item(list, 'Home (top of ' + (current() ? current().name : '') + ')', function () { open(volume, '/'); });
