@@ -237,6 +237,21 @@ public class FilesServletTest {
 	}
 
 	@Test
+	public void theOriginMustNameThisSite() throws Exception {
+		// (a browser sends the Origin of the page with every change: the site's own is accepted, another site's is not)
+		String url = "http://127.0.0.1:"+port+"/files/api/mkdir";
+		String own = "{\"v\":\"r0\",\"path\":\"/\",\"name\":\"own\"}";
+		HttpResponse<String> other = client.send(req("mkdir", "tony", true).header("Origin", "http://evil.example")
+				.header("Content-Type", "application/json").POST(BodyPublishers.ofString(own)).build(), BodyHandlers.ofString());
+		assertEquals(403, other.statusCode());
+		assertFalse(new File(home, "own").exists());
+		HttpResponse<String> same = client.send(req("mkdir", "tony", true).header("Origin", "http://127.0.0.1:"+port)
+				.header("Content-Type", "application/json").POST(BodyPublishers.ofString(own)).build(), BodyHandlers.ofString());
+		assertEquals(200, same.statusCode(), url);
+		assertTrue(new File(home, "own").isDirectory());
+	}
+
+	@Test
 	public void filesAreMadeRenamedCopiedMovedAndDeleted() throws Exception {
 		assertEquals(200, post("newfile", "tony", "{\"v\":\"r0\",\"path\":\"/docs\",\"name\":\"n.txt\"}").statusCode());
 		assertEquals(200, post("rename", "tony", "{\"v\":\"r0\",\"path\":\"/docs\",\"from\":\"n.txt\",\"to\":\"m.txt\"}").statusCode());

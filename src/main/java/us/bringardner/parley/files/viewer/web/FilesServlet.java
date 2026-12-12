@@ -24,7 +24,6 @@ package us.bringardner.parley.files.viewer.web;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -250,16 +249,21 @@ public final class FilesServlet extends HttpServlet {
 		}
 	}
 
+	/**
+	 * Does the Origin name this site? The name and port come from the container's view of the request (the Host header
+	 * is not always there, HTTP/2 has none), with the Host header as a second chance behind a proxy, and then the
+	 * origins the host's settings name.
+	 */
 	private boolean sameOrigin(String origin, HttpServletRequest req) {
-		String hostHeader = req.getHeader("Host");
-		try {
-			URI u = URI.create(origin);
-			String authority = u.getPort() < 0 ? u.getHost() : u.getHost()+":"+u.getPort();
-			if( authority != null && hostHeader != null && authority.equalsIgnoreCase(hostHeader) ) {
-				return true;
-			}
-		} catch (IllegalArgumentException e) {
-			return false;
+		String base = req.getScheme() + "://" + req.getServerName();
+		int port = req.getServerPort();
+		boolean standard = (req.isSecure() && port == 443) || (!req.isSecure() && port == 80);
+		if( origin.equalsIgnoreCase(standard || port <= 0 ? base : base + ":" + port) ) {
+			return true;
+		}
+		String host = req.getHeader("Host");
+		if( host != null && (origin.equalsIgnoreCase("http://" + host) || origin.equalsIgnoreCase("https://" + host)) ) {
+			return true;
 		}
 		for(String o : settings.getOrigins().split(",")) {
 			if( !o.trim().isEmpty() && o.trim().equalsIgnoreCase(origin) ) {
