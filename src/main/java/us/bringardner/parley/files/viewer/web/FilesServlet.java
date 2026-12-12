@@ -453,7 +453,10 @@ public final class FilesServlet extends HttpServlet {
 		HttpServletResponse resp = c.resp;
 		resp.setContentType(type == null ? "application/octet-stream" : type);
 		// (whatever is in the file, it can't run in the page: no scripts, no framing, no sniffing)
-		resp.setHeader("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+		// (a sandboxed page can't be shown by the browser's own PDF viewer, which holds no script from the file either way)
+		boolean pdf = "application/pdf".equals(type);
+		resp.setHeader("Content-Security-Policy", pdf ? "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:"
+				: "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
 		resp.setHeader("Content-Disposition", (inline ? "inline" : "attachment")+"; "+disposition(f.getName()));
 		long length = f.length();
 		if( length >= 0 ) {

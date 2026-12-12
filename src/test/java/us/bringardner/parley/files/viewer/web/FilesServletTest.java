@@ -214,6 +214,18 @@ public class FilesServletTest {
 	}
 
 	@Test
+	public void aPdfIsShownByTheBrowsersOwnViewer() throws Exception {
+		Files.write(new File(home, "doc.pdf").toPath(), "%PDF-1.4 test".getBytes(StandardCharsets.UTF_8));
+		HttpResponse<String> view = get("view?v=r0&path=/doc.pdf", "tony");
+		assertEquals(200, view.statusCode());
+		assertEquals("application/pdf", view.headers().firstValue("Content-Type").get());
+		assertTrue(view.headers().firstValue("Content-Disposition").get().startsWith("inline;"));
+		String csp = view.headers().firstValue("Content-Security-Policy").get();
+		assertFalse(csp.contains("sandbox"), "a sandboxed page is not shown by the PDF viewer");
+		assertTrue(csp.contains("default-src 'none'"), "nothing from the file can load or run anything");
+	}
+
+	@Test
 	public void nothingLeadsOutOfTheTopFolder() throws Exception {
 		assertEquals(400, get("download?v=r0&path=/../secret.txt", "tony").statusCode());
 		assertEquals(400, get("list?v=r0&path=/docs/../..", "tony").statusCode());

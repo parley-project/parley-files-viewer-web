@@ -428,6 +428,7 @@
 			var target = e.path || join(path, e.name);
 			if (e.kind === 'folder') { open(volume, target); }
 			else if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(e.name || e.path)) { showImage(e, target); }
+			else if (/\.pdf$/i.test(e.name || e.path)) { window.open(url('view', { v: volume, path: target }), '_blank', 'noopener'); }
 			else if (e.kind === 'archive') { expandArchive(e); }
 			else { editText(e, target); }
 		}
