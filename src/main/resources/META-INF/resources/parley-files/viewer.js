@@ -198,6 +198,10 @@
 			if (session.canConnect) {
 				list.appendChild(el('li', { role: 'none' }, [el('hr')]));
 				item(list, 'Connect to a server…', function () { connectDialog(null); });
+				var here = current();
+				if (here && here.remote) {
+					item(list, 'Disconnect from ' + here.name, function () { disconnect(here); });
+				}
 			}
 		}
 
@@ -270,7 +274,7 @@
 					el('span', { class: 'label', text: (v.remote ? '\u{1F310} ' : '\u{1F4BD} ') + v.name + (v.readOnly ? ' (read only)' : '') })]);
 				row.addEventListener('click', function () { open(v.id, '/'); });
 				if (v.remote) {
-					row.appendChild(el('span', { class: 'x', text: '✕', title: 'Disconnect', onclick: function (ev) { ev.stopPropagation(); disconnect(v); } }));
+					row.appendChild(el('span', { class: 'x', text: '✕', title: 'Disconnect from ' + v.name, onclick: function (ev) { ev.stopPropagation(); disconnect(v); } }));
 				}
 				li.appendChild(row);
 				ul.appendChild(li);

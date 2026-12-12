@@ -31,7 +31,8 @@
 .pfv-places li ul { padding-left: 1em; }
 .pfv-places .twist { width: 1.1em; text-align: center; opacity: .7; flex: none; }
 .pfv-places .label { overflow: hidden; text-overflow: ellipsis; }
-.pfv-places .x { margin-left: auto; opacity: .6; }
+.pfv-places .x { margin-left: auto; padding: 0 .3em; font-weight: bold; }
+.pfv-places .x:hover { color: var(--accent); }
 .pfv-main { overflow: auto; position: relative; }
 .pfv-main.drop { outline: 3px dashed var(--accent); outline-offset: -6px; }
 .pfv-table { width: 100%; border-collapse: collapse; }
