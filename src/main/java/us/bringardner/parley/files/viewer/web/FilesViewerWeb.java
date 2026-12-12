@@ -40,7 +40,7 @@ import jakarta.servlet.ServletRegistration;
  * The host decides who may use it and what each user sees; it supplies the user's file systems with
  * {@link FilesAccess#getRoots()}.
  */
-public final class FilesViewerWeb {
+public class FilesViewerWeb {
 
 	/** the name of the servlet in the web application */
 	public static final String SERVLET_NAME = "parley-files-viewer-web";

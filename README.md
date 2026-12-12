@@ -111,6 +111,11 @@ JSON at `<path>/api/<action>`. Reading is GET (the session cookie is enough): `s
   the page then asks `fetchHostKey` (the action `hostkey`) for the key, shows its fingerprint, and on Trust calls
   `trustHostKey` (the action `trust`) and connects again. The host fetches the key again in `trustHostKey` and adds it
   only if the fingerprint is the one the user was shown; a changed key is reported, never replaced.
+- A private key login: where `ConnectPolicy.offersKeys(scheme)` is true (the session lists these as `keySchemes`), the
+  action `connect` takes `auth` = `key` with `key` (the text of the key file) or `auth` = `keyfile` with `keyPath` (a file
+  in the user's own files, the first file system that is not a connection). The viewer checks that the text starts like
+  a key file (`-----BEGIN `, at most 64 KB), passes the bytes to `connect(..., byte[] privateKey, ...)` and clears them
+  afterwards; it never keeps or logs a key.
 
 ## Building and trying it
 

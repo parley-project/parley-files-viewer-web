@@ -30,7 +30,7 @@ import us.bringardner.parley.files.FileSource;
  * a time with {@link FileSource#getChild(String)}, so nothing in it can lead out: {@code ..}, {@code .}, an empty
  * name or a name with a separator or a control character is refused, whatever file system is behind it.
  */
-final class Paths {
+class Paths {
 
 	static final int MAX_NAME = 255;
 

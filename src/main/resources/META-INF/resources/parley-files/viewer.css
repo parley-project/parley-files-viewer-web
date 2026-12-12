@@ -54,6 +54,7 @@
 .pfv-dialog form { display: grid; gap: .5em; }
 .pfv-dialog h2 { margin: 0; overflow-wrap: anywhere; }
 .pfv-dialog label { display: grid; gap: .2em; }
+.pfv-dialog [hidden] { display: none; }
 .pfv-dialog label.inline { display: flex; align-items: center; gap: .5em; }
 .pfv-dialog textarea { width: 100%; resize: vertical; font-family: var(--look-mono, ui-monospace, monospace); }
 .pfv-dialog .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .3em 0 0; }

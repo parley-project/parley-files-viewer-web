@@ -24,7 +24,7 @@ package us.bringardner.parley.files.viewer.web;
 import us.bringardner.parley.json.JsonValue;
 
 /** An answer other than success, with the HTTP status it gets. */
-final class ApiException extends Exception {
+class ApiException extends Exception {
 
 	private static final long serialVersionUID = 1L;
 

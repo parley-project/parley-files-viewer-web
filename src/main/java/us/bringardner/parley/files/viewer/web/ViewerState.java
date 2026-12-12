@@ -30,7 +30,7 @@ import jakarta.servlet.http.HttpSessionBindingEvent;
 import jakarta.servlet.http.HttpSessionBindingListener;
 
 /** What the viewer keeps in a login session: the connections the user made, closed when the session ends. */
-final class ViewerState implements HttpSessionBindingListener {
+class ViewerState implements HttpSessionBindingListener {
 
 	static final String ATTRIBUTE = ViewerState.class.getName();
 

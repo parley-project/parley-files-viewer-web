@@ -24,7 +24,7 @@ package us.bringardner.parley.files.viewer.web;
 import us.bringardner.parley.files.FileSource;
 
 /** One file system in a login session: one of the host's {@link FileRoot}s, or a connection the user made. */
-final class Volume {
+class Volume {
 
 	final String id;
 	final String name;

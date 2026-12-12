@@ -48,6 +48,17 @@ public class DevServer {
 			}
 
 			@Override
+			public boolean offersKeys(String scheme) {
+				return scheme.equals("sftp");
+			}
+
+			@Override
+			public FileConnection connect(String scheme, String host, int port, String user, char[] password, byte[] privateKey, String path) throws java.io.IOException {
+				System.out.println("DevServer: " + scheme + " login with " + (privateKey == null ? "a password" : "a key of " + privateKey.length + " bytes"));
+				return connect(scheme, host, port, user, password, path);
+			}
+
+			@Override
 			public FileConnection connect(String scheme, String host, int port, String user, char[] password, String path) throws java.io.IOException {
 				if( scheme.equals("sftp") && !trusted[0] ) {
 					throw new UntrustedHostKeyException("The key of " + host + " is not trusted yet");

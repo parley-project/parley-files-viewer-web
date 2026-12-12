@@ -57,7 +57,7 @@ import us.bringardner.parley.json.ParleyJson;
  * {@code favorites/remove}.</li>
  * </ul>
  */
-public final class FilesServlet extends HttpServlet {
+public class FilesServlet extends HttpServlet {
 
 	private static final long serialVersionUID = 1L;
 
@@ -115,7 +115,7 @@ public final class FilesServlet extends HttpServlet {
 	// ---------------------------------------------------------------- what a request has
 
 	/** a request, its answer, and who is asking */
-	private final class Context {
+	private class Context {
 		final HttpServletRequest req;
 		final HttpServletResponse resp;
 		final FilesAccess access;
@@ -337,6 +337,15 @@ public final class FilesServlet extends HttpServlet {
 			}
 		}
 		o.put("schemes", schemes.build());
+		JsonArrayBuilder keys = ParleyJson.array();
+		if( connect != null ) {
+			for(String s : connect.getSchemes()) {
+				if( connect.offersKeys(s) ) {
+					keys.add(s);
+				}
+			}
+		}
+		o.put("keySchemes", keys.build());
 		JsonArrayBuilder vols = ParleyJson.array();
 		for(Volume v : c.volumes().values()) {
 			vols.add(ParleyJson.object().put("id", v.id).put("name", v.name).put("readOnly", v.readOnly).put("remote", v.isRemote()).build());
@@ -802,15 +811,19 @@ public final class FilesServlet extends HttpServlet {
 		}
 		String password = str(b, "password", null);
 		char[] secret = password == null ? null : password.toCharArray();
+		byte[] key = privateKey(c, policy, scheme, b);
 		FileConnection connection;
 		try {
-			connection = policy.connect(scheme, host, (int) num(b, "port", 0), str(b, "user", null), secret, str(b, "path", null));
+			connection = policy.connect(scheme, host, (int) num(b, "port", 0), str(b, "user", null), secret, key, str(b, "path", null));
 		} catch (UntrustedHostKeyException e) {
 			// (the page asks the user about the key, then connects again)
 			throw new ApiException(409, message(e), ParleyJson.object().put("error", message(e)).put("hostKey", true).build());
 		} finally {
 			if( secret != null ) {
 				Arrays.fill(secret, '\0');
+			}
+			if( key != null ) {
+				Arrays.fill(key, (byte) 0);
 			}
 		}
 		String user = str(b, "user", "");
@@ -823,6 +836,57 @@ public final class FilesServlet extends HttpServlet {
 			throw new ApiException(401, "Your session has ended");
 		}
 		send(c.resp, 200, ParleyJson.object().put("id", v.id).put("name", v.name).build());
+	}
+
+	/** the longest private key file taken (a key is a few KB) */
+	private static final int MAX_KEY_BYTES = 64*1024;
+
+	/**
+	 * The private key the user logs in with: "auth" is "key" (the text sent with the request), "keyfile" (a file in the
+	 * user's own files, read through the first of their own file systems) or anything else for none (the password).
+	 *
+	 * @return the key file's bytes, or null for a password login
+	 */
+	private byte[] privateKey(Context c, ConnectPolicy policy, String scheme, JsonValue b) throws IOException, ApiException {
+		String auth = str(b, "auth", "password");
+		if( !"key".equals(auth) && !"keyfile".equals(auth) ) {
+			return null;
+		}
+		if( !policy.offersKeys(scheme) ) {
+			throw new ApiException(400, "Logging in with a key is not offered for "+scheme);
+		}
+		byte[] ret;
+		if( "key".equals(auth) ) {
+			String text = str(b, "key", "");
+			ret = text.getBytes(StandardCharsets.UTF_8);
+		} else {
+			String keyPath = str(b, "keyPath", "").trim();
+			if( keyPath.isEmpty() ) {
+				throw new ApiException(400, "Say where the key file is in your files");
+			}
+			Volume own = null;
+			for(Volume v : c.volumes().values()) {
+				if( !v.isRemote() ) {
+					own = v;
+					break;
+				}
+			}
+			if( own == null ) {
+				throw new ApiException(400, "You have no files here to keep a key in");
+			}
+			FileSource f = existing(own, Paths.clean(keyPath));
+			try {
+				ret = FileOperations.readText(f, MAX_KEY_BYTES).text.getBytes(StandardCharsets.UTF_8);
+			} catch (FileOperations.NotText e) {
+				throw new ApiException(400, f.getName()+" is not a private key file");
+			}
+		}
+		String head = new String(ret, StandardCharsets.UTF_8);
+		if( ret.length == 0 || ret.length > MAX_KEY_BYTES || !head.trim().startsWith("-----BEGIN ") ) {
+			Arrays.fill(ret, (byte) 0);
+			throw new ApiException(400, "That is not a private key (a text file that starts with -----BEGIN ... PRIVATE KEY-----)");
+		}
+		return ret;
 	}
 
 	/** the key a server offers (trust = false), or trusting it (trust = true) once the user has compared the fingerprint */

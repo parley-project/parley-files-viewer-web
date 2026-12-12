@@ -29,7 +29,7 @@ import jakarta.servlet.ServletContext;
  * How the viewer is set up in a web application. Each value has a default; {@link #fromContext(ServletContext)}
  * reads them from the application's context parameters, else system properties, named {@code parley.files.web.NAME}.
  */
-public final class ViewerSettings {
+public class ViewerSettings {
 
 	public static final String PROPERTY_PREFIX = "parley.files.web.";
 	public static final String PROPERTY_PATH = "path";

@@ -50,7 +50,7 @@ import us.bringardner.parley.files.archive.format.SeekableSource;
  * What the viewer does to files, on {@link FileSource}s and nothing else (no servlet, no JSON), as the Swing viewer does
  * it. The servlet resolves the browser's paths and answers; the work is here.
  */
-final class FileOperations {
+class FileOperations {
 
 	/** what to do when something is already where a copy or move puts it */
 	enum Conflict {
@@ -72,7 +72,7 @@ final class FileOperations {
 	}
 
 	/** what a copy or move did */
-	static final class Result {
+	static class Result {
 		int done;
 		int skipped;
 		final List<String> conflicts = new ArrayList<>();
@@ -316,7 +316,7 @@ final class FileOperations {
 	}
 
 	/** the text of a file, and the time it was last changed (to tell an edit that someone else has changed under it) */
-	static final class Text {
+	static class Text {
 		final String text;
 		final long modified;
 		final long length;

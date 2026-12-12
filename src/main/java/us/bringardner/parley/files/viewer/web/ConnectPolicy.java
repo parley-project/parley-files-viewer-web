@@ -48,6 +48,25 @@ public interface ConnectPolicy {
 	 */
 	FileConnection connect(String scheme, String host, int port, String user, char[] password, String path) throws IOException;
 
+	/** @return true if {@link #connect(String, String, int, String, char[], byte[], String)} logs in with a private key for this protocol */
+	default boolean offersKeys(String scheme) {
+		return false;
+	}
+
+	/**
+	 * Opens a connection, logging in with a private key (the viewer asks only where {@link #offersKeys(String)} is
+	 * true). The key is what the user chose: the text of a key file, as bytes. The host does not keep it.
+	 *
+	 * @param privateKey the key file's text (an unencrypted PEM or OpenSSH private key); the viewer clears the array afterwards
+	 * @throws IOException with the reason the user may be told (not a key, the server refuses it ...)
+	 */
+	default FileConnection connect(String scheme, String host, int port, String user, char[] password, byte[] privateKey, String path) throws IOException {
+		if( privateKey != null ) {
+			throw new IOException("Logging in with a key is not offered here");
+		}
+		return connect(scheme, host, port, user, password, path);
+	}
+
 	/**
 	 * The key an ssh server offers, so the user can compare its fingerprint before trusting it. The host applies its
 	 * own rule for which servers may be reached, as for {@link #connect}. Nothing is sent to the server but the

@@ -35,7 +35,7 @@ import us.bringardner.parley.files.FileSource;
  * A search below a folder: by name (with * and ? ), type, size, date and the text a file holds, as the Swing viewer's
  * Search window does. It stops at a limit of results or of time, and says so.
  */
-final class FileSearch {
+class FileSearch {
 
 	/** how a number or a date is compared */
 	enum Operator {
@@ -50,7 +50,7 @@ final class FileSearch {
 	}
 
 	/** a file a search found */
-	static final class Hit {
+	static class Hit {
 		final String path;
 		final FileSource file;
 

@@ -689,7 +689,7 @@
 				el('div', { class: 'row' }, [el('label', {}, ['Date', dateOp]), el('label', {}, ['', dateVal])]),
 				el('label', { class: 'inline' }, [cs, 'Match capitals exactly'])], bar2([msg, go, button('Close', function () { d.close(); })]));
 			name.focus();
-			d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName !== 'SELECT') { ev.preventDefault(); go.click(); } });
+			d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName !== 'SELECT' && ev.target.tagName !== 'TEXTAREA') { ev.preventDefault(); go.click(); } });
 		}
 
 		// ------------------------------------------------------------ favorites and connections
@@ -723,14 +723,38 @@
 			var port = el('input', { type: 'number', min: '0', max: '65535', placeholder: 'default', 'aria-label': 'Port' });
 			var user = el('input', { autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'User' });
 			var pass = el('input', { type: 'password', autocomplete: 'off', 'aria-label': 'Password' });
+			// logging in with a private key (sftp): the key's text, from a file on this computer or pasted, or a file in the user's own files
+			var auth = el('select', { 'aria-label': 'Log in with' }, [el('option', { value: 'password', text: 'Password' }), el('option', { value: 'key', text: 'A key file from this computer' }),
+				el('option', { value: 'keyfile', text: 'A key file in my files' })]);
+			var keyText = el('textarea', { rows: '4', spellcheck: 'false', autocomplete: 'off', placeholder: '-----BEGIN OPENSSH PRIVATE KEY-----', 'aria-label': 'Private key' });
+			var keyPick = el('input', { type: 'file', 'aria-label': 'Choose the key file' });
+			keyPick.addEventListener('change', function () {
+				var file = keyPick.files[0];
+				if (!file) { return; }
+				if (file.size > 65536) { msg.className = 'grow error'; msg.textContent = file.name + ' is too big to be a private key'; keyPick.value = ''; return; }
+				file.text().then(function (t) { keyText.value = t; msg.textContent = ''; });
+			});
+			var keyPath = el('input', { autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: '/.ssh/id_ed25519', 'aria-label': 'Key file in my files' });
+			var passRow = el('label', {}, ['Password', pass]);
+			var authRow = el('label', {}, ['Log in with', auth]);
+			var keyRow = el('label', {}, ['Private key (kept in memory for this connection only)', keyText, keyPick]);
+			var keyPathRow = el('label', {}, ['Key file in my files', keyPath]);
+			function showAuth() {
+				var keys = session.keySchemes && session.keySchemes.indexOf(scheme.value) >= 0;
+				authRow.hidden = !keys;
+				if (!keys) { auth.value = 'password'; }
+				passRow.hidden = auth.value !== 'password'; keyRow.hidden = auth.value !== 'key'; keyPathRow.hidden = auth.value !== 'keyfile';
+			}
+			scheme.addEventListener('change', showAuth); auth.addEventListener('change', showAuth);
 			var start = el('input', { autocomplete: 'off', placeholder: '/ (the top)', 'aria-label': 'Folder' });
 			if (f) { scheme.value = f.scheme; hostIn.value = f.host; if (f.port) { port.value = f.port; } user.value = f.user || ''; start.value = f.path || ''; }
 			var msg = el('span', { class: 'grow', role: 'alert' });
 			var go = button('Connect', function () {
 				msg.className = 'grow'; msg.textContent = 'Connecting…'; go.disabled = true;
-				var body = { scheme: scheme.value, host: hostIn.value.trim(), port: +port.value || 0, user: user.value.trim(), password: pass.value, path: start.value.trim() || null, name: f ? f.name : '' };
+				var body = { scheme: scheme.value, host: hostIn.value.trim(), port: +port.value || 0, user: user.value.trim(), password: auth.value === 'password' ? pass.value : '', path: start.value.trim() || null, name: f ? f.name : '' };
+				if (auth.value === 'key') { body.auth = 'key'; body.key = keyText.value; } else if (auth.value === 'keyfile') { body.auth = 'keyfile'; body.keyPath = keyPath.value.trim(); }
 				post('connect', body).then(function (r) {
-					pass.value = '';
+					pass.value = ''; keyText.value = ''; keyPick.value = '';
 					lastConnection[r.id] = { scheme: body.scheme, host: body.host, port: body.port, user: body.user };
 					return get('session').then(function (s) { session = s; csrf = s.csrf; d.close(); return open(r.id, '/'); });
 				}, function (e) {
@@ -743,8 +767,9 @@
 				});
 			});
 			var d = dialog('Connect to a server', [el('label', {}, ['Kind', scheme]), el('div', { class: 'row' }, [el('label', {}, ['Server', hostIn]), el('label', {}, ['Port', port])]),
-				el('div', { class: 'row' }, [el('label', {}, ['User', user]), el('label', {}, ['Password', pass])]), el('label', {}, ['Start in folder', start])],
+				el('div', { class: 'row' }, [el('label', {}, ['User', user]), passRow]), authRow, keyRow, keyPathRow, el('label', {}, ['Start in folder', start])],
 				bar2([msg, go, button('Cancel', function () { d.close(); })]));
+			showAuth();
 			(f && f.host ? pass : hostIn).focus();
 			d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName !== 'SELECT') { ev.preventDefault(); go.click(); } });
 		}

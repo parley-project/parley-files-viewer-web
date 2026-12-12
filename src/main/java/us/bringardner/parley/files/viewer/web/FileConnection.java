@@ -26,7 +26,7 @@ import java.util.Objects;
 import us.bringardner.parley.files.FileSource;
 
 /** A connection a user made to another file system: its top, and what to do when it is closed. */
-public final class FileConnection {
+public class FileConnection {
 
 	private final FileSource root;
 	private final Runnable closer;
@@ -44,7 +44,8 @@ public final class FileConnection {
 		return root;
 	}
 
-	void close() {
+	/** ends the connection (the host's closer runs; it is safe to call more than once if the closer is) */
+	public void close() {
 		if( closer != null ) {
 			try {
 				closer.run();

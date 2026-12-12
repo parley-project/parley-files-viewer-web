@@ -40,7 +40,7 @@ import us.bringardner.parley.json.ParleyJson;
  * in one of the host's file systems ({@code root}: its name, and a path) or a connection ({@code scheme}, host,
  * port, user and path). A favorite never holds a secret: connecting asks for the password.
  */
-final class Favorites {
+class Favorites {
 
 	static final String FILE_NAME = "files-viewer-favorites.json";
 	static final int MAX = 200;

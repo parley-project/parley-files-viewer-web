@@ -23,7 +23,9 @@ package us.bringardner.parley.files.viewer.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -70,6 +72,7 @@ public class FilesServletTest {
 	private volatile boolean connectOpened;
 	private volatile boolean connectClosed;
 	private volatile boolean keyTrusted;
+	private volatile String keySeen;
 
 	/** the host: anyone with the header X-Test-User is logged in; "guest" gets a read-only view */
 	private FilesAccess accessOf(HttpServletRequest req) {
@@ -124,6 +127,17 @@ public class FilesServletTest {
 							throw new IOException("The key of "+host+" is not the one you were shown");
 						}
 						keyTrusted = true;
+					}
+
+					@Override
+					public boolean offersKeys(String scheme) {
+						return scheme.equals("sftp");
+					}
+
+					@Override
+					public FileConnection connect(String scheme, String host, int hostPort, String user, char[] password, byte[] privateKey, String path) throws IOException {
+						keySeen = privateKey == null ? null : new String(privateKey, StandardCharsets.UTF_8);
+						return connect(scheme, host, hostPort, user, password, path);
 					}
 
 					@Override
@@ -414,6 +428,56 @@ public class FilesServletTest {
 		assertEquals(200, post("disconnect", "admin", "{\"v\":\""+id+"\"}").statusCode());
 		assertTrue(connectClosed, "the host's connection is closed");
 		assertEquals(404, get("list?v="+id+"&path=/", "admin").statusCode());
+	}
+
+	private static final String KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----\n";
+
+	@Test
+	public void aKeyIsGivenToTheHostForTheLoginWhereTheHostOffersKeys() throws Exception {
+		keyTrusted = true;
+		JsonValue session = json(get("session", "admin"));
+		assertEquals(1, session.get("keySchemes").elements().size());
+		assertEquals("sftp", session.get("keySchemes").elements().get(0).string());
+
+		// a key chosen on the user's computer: its text comes with the request
+		HttpResponse<String> sent = post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"user\":\"u\",\"auth\":\"key\",\"key\":\""+KEY.replace("\n", "\\n")+"\"}");
+		assertEquals(200, sent.statusCode());
+		assertEquals(KEY, keySeen);
+		assertEquals(200, post("disconnect", "admin", "{\"v\":\""+json(sent).get("id").string()+"\"}").statusCode());
+
+		// a key kept in the user's own files
+		Files.createDirectories(new File(home, "keys").toPath());
+		Files.write(new File(home, "keys/id_test").toPath(), KEY.getBytes(StandardCharsets.UTF_8));
+		keySeen = null;
+		HttpResponse<String> kept = post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"user\":\"u\",\"auth\":\"keyfile\",\"keyPath\":\"/keys/id_test\"}");
+		assertEquals(200, kept.statusCode());
+		assertEquals(KEY, keySeen);
+		assertEquals(200, post("disconnect", "admin", "{\"v\":\""+json(kept).get("id").string()+"\"}").statusCode());
+
+		// a password login gives the host no key
+		HttpResponse<String> pw = post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"user\":\"u\",\"password\":\"p\"}");
+		assertEquals(200, pw.statusCode());
+		assertNull(keySeen);
+		assertEquals(200, post("disconnect", "admin", "{\"v\":\""+json(pw).get("id").string()+"\"}").statusCode());
+	}
+
+	@Test
+	public void aKeyIsRefusedWhenItIsNotOfferedOrIsNotAKey() throws Exception {
+		keyTrusted = true;
+		keySeen = null;
+		// ftp has no keys
+		assertEquals(400, post("connect", "admin", "{\"scheme\":\"ftp\",\"host\":\"good.example\",\"auth\":\"key\",\"key\":\""+KEY.replace("\n", "\\n")+"\"}").statusCode());
+		// not a key
+		assertEquals(400, post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"key\",\"key\":\"hello\"}").statusCode());
+		assertEquals(400, post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"key\",\"key\":\"\"}").statusCode());
+		assertEquals(400, post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"keyfile\",\"keyPath\":\"/a.txt\"}").statusCode(), "a file that is not a key");
+		assertEquals(400, post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"keyfile\",\"keyPath\":\"\"}").statusCode(), "no path");
+		// a file that is not there, and one outside the user's files
+		assertEquals(404, post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"keyfile\",\"keyPath\":\"/nothing\"}").statusCode());
+		assertNotEquals(200, post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"keyfile\",\"keyPath\":\"/../secret.txt\"}").statusCode());
+		assertNull(keySeen, "the host was never asked to log in");
+		// a user who may not connect cannot use a key either
+		assertEquals(403, post("connect", "tony", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"key\",\"key\":\""+KEY.replace("\n", "\\n")+"\"}").statusCode());
 	}
 
 	@Test

@@ -30,7 +30,7 @@ import us.bringardner.parley.files.FileSource;
  * example the user's folder in the FTP area, a {@code ConfinedFileSource}). The viewer never leaves it:
  * every path a browser sends is resolved below {@link #getRoot()} one name at a time.
  */
-public final class FileRoot {
+public class FileRoot {
 
 	private final String name;
 	private final FileSource root;
