@@ -328,7 +328,7 @@ public class FilesServlet extends HttpServlet {
 	private JsonValue session(Context c) throws IOException {
 		ConnectPolicy connect = c.access.getConnectPolicy();
 		JsonObjectBuilder o = ParleyJson.object().put("user", c.access.getUser()).put("csrf", c.access.getCsrfToken())
-				.put("canConnect", connect != null).put("hasFavorites", c.access.getSettingsFolder() != null)
+				.put("canConnect", connect != null).put("hasFavorites", c.access.getFavoritesStore() != null)
 				.put("maxUploadMb", settings.getMaxUploadMb()).put("maxEditKb", settings.getMaxEditKb());
 		JsonArrayBuilder schemes = ParleyJson.array();
 		if( connect != null ) {
@@ -533,12 +533,12 @@ public class FilesServlet extends HttpServlet {
 	}
 
 	private void favorites(Context c) throws IOException, ApiException {
-		FileSource folder = c.access.getSettingsFolder();
-		if( folder == null ) {
+		FavoritesStore store = c.access.getFavoritesStore();
+		if( store == null ) {
 			throw new ApiException(404, "There are no favorites here");
 		}
 		JsonArrayBuilder list = ParleyJson.array();
-		for(JsonValue f : new Favorites(folder).list()) {
+		for(JsonValue f : new Favorites(store).list()) {
 			list.add(f);
 		}
 		send(c.resp, 200, ParleyJson.object().put("favorites", list.build()).build());
@@ -631,11 +631,11 @@ public class FilesServlet extends HttpServlet {
 			addFavorite(c, b);
 			break;
 		case "favorites/remove": {
-			FileSource folder = c.access.getSettingsFolder();
-			if( folder == null ) {
+			FavoritesStore store = c.access.getFavoritesStore();
+			if( store == null ) {
 				throw new ApiException(404, "There are no favorites here");
 			}
-			new Favorites(folder).remove(str(b, "name", ""));
+			new Favorites(store).remove(str(b, "name", ""));
 			send(c.resp, 200, ok());
 			break;
 		}
@@ -923,8 +923,8 @@ public class FilesServlet extends HttpServlet {
 	}
 
 	private void addFavorite(Context c, JsonValue b) throws IOException, ApiException {
-		FileSource folder = c.access.getSettingsFolder();
-		if( folder == null ) {
+		FavoritesStore store = c.access.getFavoritesStore();
+		if( store == null ) {
 			throw new ApiException(404, "There are no favorites here");
 		}
 		String name = str(b, "name", "").trim();
@@ -941,11 +941,20 @@ public class FilesServlet extends HttpServlet {
 			if( policy == null || !policy.getSchemes().contains(scheme) ) {
 				throw new ApiException(400, "That connection can't be a favorite");
 			}
-			place = Favorites.connectionPlace(name, scheme, str(b, "host", ""), (int) num(b, "port", 0), str(b, "user", ""), path);
+			// (how the user logs in is kept, never a password or a key: a key from the user's computer is chosen again)
+			String auth = str(b, "auth", "password");
+			String keyPath = str(b, "keyPath", "").trim();
+			if( !policy.offersKeys(scheme) ) {
+				auth = "password";
+			}
+			if( "keyfile".equals(auth) && (keyPath.isEmpty() || keyPath.length() > 500) ) {
+				throw new ApiException(400, "Say where the key file is in your files");
+			}
+			place = Favorites.connectionPlace(name, scheme, str(b, "host", ""), (int) num(b, "port", 0), str(b, "user", ""), path, auth, keyPath);
 		} else {
 			place = Favorites.rootPlace(name, v.name, path);
 		}
-		new Favorites(folder).put(name, place);
+		new Favorites(store).put(name, place);
 		send(c.resp, 200, ok());
 	}
 }

@@ -58,4 +58,14 @@ public interface FilesAccess {
 	default FileSource getSettingsFolder() {
 		return null;
 	}
+
+	/**
+	 * @return where the user's Favorites are kept, or null for none (the Favorites menu is then not in the page).
+	 *         By default a file in {@link #getSettingsFolder()}; a host may keep them anywhere else (a user's
+	 *         attributes in a registry, say), so that they go when the user does
+	 */
+	default FavoritesStore getFavoritesStore() {
+		FileSource folder = getSettingsFolder();
+		return folder == null ? null : new FolderFavoritesStore(folder);
+	}
 }

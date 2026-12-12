@@ -23,94 +23,65 @@ package us.bringardner.parley.files.viewer.web;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import us.bringardner.parley.files.FileSource;
-import us.bringardner.parley.json.JsonArrayBuilder;
 import us.bringardner.parley.json.JsonObjectBuilder;
 import us.bringardner.parley.json.JsonValue;
 import us.bringardner.parley.json.ParleyJson;
 
 /**
- * The user's Favorites: places to go to again, in a file of the user's own settings folder. A favorite is a place
+ * The user's Favorites: places to go to again, kept by the host's {@link FavoritesStore}. A favorite is a place
  * in one of the host's file systems ({@code root}: its name, and a path) or a connection ({@code scheme}, host,
- * port, user and path). A favorite never holds a secret: connecting asks for the password.
+ * port, user, path, and how the user logs in: {@code auth} is "key" or "keyfile" with the {@code keyPath} of the key
+ * file in the user's own files; none for a password). A favorite never holds a secret: connecting asks for the
+ * password or the key.
  */
 class Favorites {
 
-	static final String FILE_NAME = "files-viewer-favorites.json";
 	static final int MAX = 200;
 
-	private final FileSource folder;
+	private final FavoritesStore store;
 
-	Favorites(FileSource folder) {
-		this.folder = folder;
+	Favorites(FavoritesStore store) {
+		this.store = store;
 	}
 
-	/** @return the favorites, as the file has them (a list of JSON objects) */
+	/** @return the favorites by name (one the store holds that is not a favorite of the viewer is left out) */
 	synchronized List<JsonValue> list() throws IOException {
-		FileSource f = folder.getChild(FILE_NAME);
-		if( !f.exists() ) {
-			return new ArrayList<>();
+		List<JsonValue> ret = new ArrayList<>();
+		for(String text : store.load()) {
+			try {
+				JsonValue v = ParleyJson.parse(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+				if( !v.get("name").string().isEmpty() ) {
+					ret.add(v);
+				}
+			} catch (RuntimeException e) {
+				// (not one of ours: left alone)
+			}
 		}
-		byte[] data;
-		try (InputStream in = f.getInputStream()) {
-			data = in.readNBytes(1024*1024);
-		}
-		try {
-			JsonValue v = ParleyJson.parse(new ByteArrayInputStream(data));
-			return new ArrayList<>(v.elements());
-		} catch (RuntimeException e) {
-			throw new IOException("The favorites file can't be read: it is not the viewer's");
-		}
+		ret.sort((a, b) -> a.get("name").string().compareToIgnoreCase(b.get("name").string()));
+		return ret;
 	}
 
 	/** Adds a favorite, or replaces the one with its name. */
 	synchronized void put(String name, JsonValue place) throws IOException {
-		List<JsonValue> all = list();
-		List<JsonValue> keep = new ArrayList<>();
-		for(JsonValue v : all) {
+		int others = 0;
+		for(JsonValue v : list()) {
 			if( !name.equals(v.get("name").string()) ) {
-				keep.add(v);
+				others++;
 			}
 		}
-		if( keep.size() >= MAX ) {
+		if( others >= MAX ) {
 			throw new IOException("There are "+MAX+" favorites: remove one first");
 		}
-		keep.add(place);
-		write(keep);
+		store.save(name, place.toString());
 	}
 
 	/** @return true if there was a favorite with that name */
 	synchronized boolean remove(String name) throws IOException {
-		List<JsonValue> all = list();
-		List<JsonValue> keep = new ArrayList<>();
-		for(JsonValue v : all) {
-			if( !name.equals(v.get("name").string()) ) {
-				keep.add(v);
-			}
-		}
-		if( keep.size() == all.size() ) {
-			return false;
-		}
-		write(keep);
-		return true;
-	}
-
-	private void write(List<JsonValue> items) throws IOException {
-		items.sort((a, b) -> a.get("name").string().compareToIgnoreCase(b.get("name").string()));
-		JsonArrayBuilder b = ParleyJson.array();
-		for(JsonValue v : items) {
-			b.add(v);
-		}
-		byte[] data = b.build().toString().getBytes(StandardCharsets.UTF_8);
-		try (OutputStream out = folder.getChild(FILE_NAME).getOutputStream(false)) {
-			out.write(data);
-		}
+		return store.remove(name);
 	}
 
 	/** @return a favorite for a place in one of the host's file systems */
@@ -119,11 +90,21 @@ class Favorites {
 		return o.build();
 	}
 
-	/** @return a favorite for a connection (no secret in it) */
-	static JsonValue connectionPlace(String name, String scheme, String host, int port, String user, String path) {
+	/**
+	 * @param auth    "key" (a key file from the user's computer: it is chosen again), "keyfile" (the {@code keyPath} in the
+	 *                user's files), or anything else for a password
+	 * @return a favorite for a connection (no secret in it)
+	 */
+	static JsonValue connectionPlace(String name, String scheme, String host, int port, String user, String path, String auth, String keyPath) {
 		JsonObjectBuilder o = ParleyJson.object().put("name", name).put("scheme", scheme).put("host", host).put("port", port);
 		if( user != null && !user.isEmpty() ) {
 			o.put("user", user);
+		}
+		if( "key".equals(auth) || "keyfile".equals(auth) ) {
+			o.put("auth", auth);
+			if( "keyfile".equals(auth) ) {
+				o.put("keyPath", keyPath);
+			}
 		}
 		return o.put("path", path).build();
 	}

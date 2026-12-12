@@ -758,7 +758,8 @@
 				if (auth.value === 'key') { body.auth = 'key'; body.key = keyText.value; } else if (auth.value === 'keyfile') { body.auth = 'keyfile'; body.keyPath = keyPath.value.trim(); }
 				post('connect', body).then(function (r) {
 					pass.value = ''; keyText.value = ''; keyPick.value = '';
-					lastConnection[r.id] = { scheme: body.scheme, host: body.host, port: body.port, user: body.user };
+					// (what a favorite keeps: the way the user logged in, never a password or a key)
+					lastConnection[r.id] = { scheme: body.scheme, host: body.host, port: body.port, user: body.user, auth: body.auth || 'password', keyPath: body.keyPath || '' };
 					return get('session').then(function (s) { session = s; csrf = s.csrf; d.close(); return open(r.id, '/'); });
 				}, function (e) {
 					go.disabled = false; msg.className = 'grow error'; msg.textContent = e.message;
@@ -772,8 +773,11 @@
 			var d = dialog('Connect to a server', [el('label', {}, ['Kind', scheme]), el('div', { class: 'row' }, [el('label', {}, ['Server', hostIn]), el('label', {}, ['Port', port])]),
 				el('div', { class: 'row' }, [el('label', {}, ['User', user]), passRow]), authRow, keyRow, keyPathRow, el('label', {}, ['Start in folder', start])],
 				bar2([msg, go, button('Cancel', function () { d.close(); })]));
+			if (f && (f.auth === 'key' || f.auth === 'keyfile') && session.keySchemes && session.keySchemes.indexOf(scheme.value) >= 0) {
+				auth.value = f.auth; keyPath.value = f.auth === 'keyfile' ? (f.keyPath || '') : '';
+			}
 			showAuth();
-			(f && f.host ? pass : hostIn).focus();
+			(f && f.host ? (auth.value === 'password' ? pass : go) : hostIn).focus();
 			d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName !== 'SELECT') { ev.preventDefault(); go.click(); } });
 		}
 		/** the first of the user's own file systems (a connection is not one), or undefined */

@@ -73,6 +73,8 @@ public class FilesServletTest {
 	private volatile boolean connectClosed;
 	private volatile boolean keyTrusted;
 	private volatile String keySeen;
+	/** each user's favorites as a host keeps them: a text for each name (as one registry attribute each) */
+	private final java.util.Map<String, java.util.Map<String, String>> favorites = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** the host: anyone with the header X-Test-User is logged in; "guest" gets a read-only view */
 	private FilesAccess accessOf(HttpServletRequest req) {
@@ -99,6 +101,30 @@ public class FilesServletTest {
 				} catch (IOException e) {
 					throw new IllegalStateException(e);
 				}
+			}
+
+			@Override
+			public FavoritesStore getFavoritesStore() {
+				if( who.equals("guest") ) {
+					return null;
+				}
+				java.util.Map<String, String> mine = favorites.computeIfAbsent(who, k -> new java.util.concurrent.ConcurrentHashMap<>());
+				return new FavoritesStore() {
+					@Override
+					public List<String> load() {
+						return new java.util.ArrayList<>(mine.values());
+					}
+
+					@Override
+					public void save(String name, String place) {
+						mine.put(name, place);
+					}
+
+					@Override
+					public boolean remove(String name) {
+						return mine.remove(name) != null;
+					}
+				};
 			}
 
 			@Override
@@ -478,6 +504,46 @@ public class FilesServletTest {
 		assertNull(keySeen, "the host was never asked to log in");
 		// a user who may not connect cannot use a key either
 		assertEquals(403, post("connect", "tony", "{\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"key\",\"key\":\""+KEY.replace("\n", "\\n")+"\"}").statusCode());
+	}
+
+	@Test
+	public void favoritesAreKeptByTheHostsStoreOneForEachNameAndForTheUserAlone() throws Exception {
+		assertFalse(json(get("session", "guest")).get("hasFavorites").bool(), "no store, no Favorites");
+		assertEquals(404, get("favorites", "guest").statusCode());
+		assertTrue(json(get("session", "admin")).get("hasFavorites").bool());
+
+		// a place in the user's own files
+		assertEquals(200, post("favorites/add", "admin", "{\"name\":\"docs\",\"v\":\"r0\",\"path\":\"/docs\"}").statusCode());
+		// a connection that logs in with a key file in the user's files: the way, not the key
+		HttpResponse<String> ssh = post("connect", "admin", "{\"scheme\":\"sftp\",\"host\":\"good.example\",\"user\":\"u\",\"password\":\"pw\"}");
+		keyTrusted = true;
+		String vol = json(ssh).get("id").string();
+		assertEquals(200, post("favorites/add", "admin", "{\"name\":\"prod\",\"v\":\""+vol+"\",\"path\":\"/x\",\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"port\":2222,\"user\":\"u\","
+				+ "\"auth\":\"keyfile\",\"keyPath\":\"/.ssh/id_test\",\"password\":\"SECRET\",\"key\":\"SECRETKEY\"}").statusCode());
+		assertEquals(2, favorites.get("admin").size(), "one saved text for each name");
+		String saved = favorites.get("admin").get("prod");
+		assertTrue(saved.contains("keyfile") && saved.contains("/.ssh/id_test") && saved.contains("2222"), saved);
+		assertFalse(saved.contains("SECRET"), "no password and no key is kept: "+saved);
+
+		java.util.List<JsonValue> list = json(get("favorites", "admin")).get("favorites").elements();
+		assertEquals(2, list.size());
+		assertEquals("docs", list.get(0).get("name").string());
+		assertEquals("prod", list.get(1).get("name").string());
+		assertEquals("keyfile", list.get(1).get("auth").string());
+
+		// the key file's path is needed, and a kind with no keys keeps no way of logging in
+		assertEquals(400, post("favorites/add", "admin", "{\"name\":\"bad\",\"v\":\""+vol+"\",\"scheme\":\"sftp\",\"host\":\"ssh.example\",\"auth\":\"keyfile\"}").statusCode());
+		assertEquals(200, post("favorites/add", "admin", "{\"name\":\"old\",\"v\":\""+vol+"\",\"scheme\":\"ftp\",\"host\":\"good.example\",\"auth\":\"keyfile\",\"keyPath\":\"/k\"}").statusCode());
+		assertFalse(favorites.get("admin").get("old").contains("keyfile"), favorites.get("admin").get("old"));
+
+		// somebody else's list is their own, and something in the store that is not a favorite is left out
+		assertEquals(0, json(get("favorites", "tony")).get("favorites").elements().size());
+		favorites.get("admin").put("strange", "not json");
+		assertEquals(3, json(get("favorites", "admin")).get("favorites").elements().size());
+
+		assertEquals(200, post("favorites/remove", "admin", "{\"name\":\"docs\"}").statusCode());
+		assertFalse(favorites.get("admin").containsKey("docs"));
+		assertEquals(200, post("disconnect", "admin", "{\"v\":\""+vol+"\"}").statusCode());
 	}
 
 	@Test
