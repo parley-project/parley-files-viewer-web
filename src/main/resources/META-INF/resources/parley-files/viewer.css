@@ -61,7 +61,9 @@
 .pfv-dialog .bar .grow { flex: 1; font-weight: 600; }
 .pfv-dialog .error { color: var(--bad, #b3261e); font-weight: 600; }
 .pfv-dialog .row { display: flex; gap: .4em; }
+.pfv-dialog .row > input { flex: 1; min-width: 0; }
 .pfv-dialog .row > * { flex: 1; min-width: 0; }
+.pfv-dialog .row > button { flex: none; }
 .pfv-dialog img.preview { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; }
 .pfv-dialog dl { display: grid; grid-template-columns: max-content 1fr; gap: .1em .8em; margin: 0; }
 .pfv-dialog dt { font-weight: 700; opacity: .8; }

@@ -734,11 +734,14 @@
 				if (file.size > 65536) { msg.className = 'grow error'; msg.textContent = file.name + ' is too big to be a private key'; keyPick.value = ''; return; }
 				file.text().then(function (t) { keyText.value = t; msg.textContent = ''; });
 			});
-			var keyPath = el('input', { autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: '/.ssh/id_ed25519', 'aria-label': 'Key file in my files' });
+			var keyPath = el('input', { autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: '/.ssh/id_ed25519', 'aria-label': 'Key file in my files', list: 'pfv-key-paths' });
+			var keySuggestions = el('datalist', { id: 'pfv-key-paths' });
+			keyPath.addEventListener('input', function () { suggestPaths(keyPath.value, keySuggestions); });
+			var keyChoose = button('Choose…', function () { chooseFile('Choose the key file', keyPath.value, function (p) { keyPath.value = p; }); });
 			var passRow = el('label', {}, ['Password', pass]);
 			var authRow = el('label', {}, ['Log in with', auth]);
 			var keyRow = el('label', {}, ['Private key (kept in memory for this connection only)', keyText, keyPick]);
-			var keyPathRow = el('label', {}, ['Key file in my files', keyPath]);
+			var keyPathRow = el('label', {}, ['Key file in my files', el('div', { class: 'row' }, [keyPath, keyChoose, keySuggestions])]);
 			function showAuth() {
 				var keys = session.keySchemes && session.keySchemes.indexOf(scheme.value) >= 0;
 				authRow.hidden = !keys;
@@ -772,6 +775,71 @@
 			showAuth();
 			(f && f.host ? pass : hostIn).focus();
 			d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName !== 'SELECT') { ev.preventDefault(); go.click(); } });
+		}
+		/** the first of the user's own file systems (a connection is not one), or undefined */
+		function ownVolume() {
+			var found;
+			session.volumes.forEach(function (v) { if (!v.remote && !found) { found = v; } });
+			return found;
+		}
+		var folderCache = {};   // for the path suggestions: folder -> its entries (kept while the page is open)
+		/** @return a promise of the entries of one of the user's own folders, hidden ones too (the key folder is .ssh) */
+		function entriesOf(v, folder) {
+			var key = v.id + ' ' + folder;
+			if (folderCache[key]) { return Promise.resolve(folderCache[key]); }
+			return get('list', { v: v.id, path: folder }).then(function (r) { folderCache[key] = r.entries; return r.entries; });
+		}
+		function sorted(list) {
+			return list.slice().sort(function (a, b) {
+				var fa = a.kind === 'folder', fb = b.kind === 'folder';
+				if (fa !== fb) { return fa ? -1 : 1; }
+				return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+			});
+		}
+		/** fills a datalist with the paths that continue what is typed (the folder's entries that start with the last part) */
+		function suggestPaths(typed, datalist) {
+			var v = ownVolume();
+			if (!v) { return; }
+			var t = typed.charAt(0) === '/' ? typed : '/' + typed;
+			var cut = t.lastIndexOf('/');
+			var folder = cut <= 0 ? '/' : t.substring(0, cut), start = t.substring(cut + 1).toLowerCase();
+			entriesOf(v, folder).then(function (list) {
+				datalist.innerHTML = '';
+				sorted(list).filter(function (e) { return e.name.toLowerCase().indexOf(start) === 0; }).slice(0, 50).forEach(function (e) {
+					datalist.appendChild(el('option', { value: (folder === '/' ? '' : folder) + '/' + e.name + (e.kind === 'folder' ? '/' : '') }));
+				});
+			}, function () { datalist.innerHTML = ''; /* a folder that is not there has nothing to suggest */ });
+		}
+		/** a small dialog of the user's own files: folders to go into, a file to choose; done(path) gets the chosen file's path */
+		function chooseFile(title, from, done) {
+			var v = ownVolume();
+			if (!v) { say('You have no files here to choose from', true); return; }
+			folderCache = {};   // (what is there now: a key may have been uploaded since)
+			var here = from && from.trim() ? parent(from.trim().charAt(0) === '/' ? from.trim() : '/' + from.trim()) : '/';
+			var where = el('div', { class: 'grow', style: 'font-weight:600;overflow-wrap:anywhere' });
+			var list = el('ul', { class: 'found' });
+			var msg = el('span', { class: 'grow error', role: 'alert' });
+			var d;
+			function show(folder) {
+				here = folder;
+				where.textContent = v.name + ' ' + folder;
+				list.innerHTML = '';
+				if (folder !== '/') {
+					list.appendChild(el('li', { onclick: function () { show(parent(folder)); } }, [el('span', { text: '⬆ Up' })]));
+				}
+				entriesOf(v, folder).then(function (entries) {
+					msg.textContent = '';
+					sorted(entries).forEach(function (e) {
+						var isFolder = e.kind === 'folder';
+						var full = (folder === '/' ? '' : folder) + '/' + e.name;
+						list.appendChild(el('li', { onclick: function () { if (isFolder) { show(full); } else { d.close(); done(full); } } },
+							[el('span', { text: (isFolder ? '📁 ' : '📄 ') + e.name })]));
+					});
+					if (!entries.length) { list.appendChild(el('li', {}, [el('span', { text: '(nothing here)' })])); }
+				}, function (err) { msg.textContent = err.message; });
+			}
+			d = dialog(title, [where, list], bar2([msg, button('Cancel', function () { d.close(); })]));
+			show(here);
 		}
 		/** shows the fingerprint of the key a server offers; Trust adds it to the host's trusted keys, then again() connects */
 		function trustKey(body, again) {

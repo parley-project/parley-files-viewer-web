@@ -145,6 +145,9 @@ public class DevServer {
 		new File(home, "Documents/Notes").mkdirs();
 		new File(home, "Pictures").mkdirs();
 		write(new File(home, "readme.txt"), "Welcome to Parley Files in a browser.\nEdit this text and save it.\n");
+		// (a made-up key file, to try logging in with a key kept in the user's files)
+		new File(home, ".ssh").mkdirs();
+		write(new File(home, ".ssh/id_test"), "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----\n");
 		write(new File(home, "Documents/todo.md"), "# To do\n- try the viewer\n- search for needle\n");
 		write(new File(home, "Documents/Notes/ideas.txt"), "the needle in the haystack\n");
 		write(new File(home, "Documents/data.csv"), "a,b,c\n1,2,3\n");
