@@ -1,0 +1,80 @@
+/* The Parley Files viewer in a page: the colours come from the Parley look (parley-look/look.css) */
+.pfv { display: flex; flex-direction: column; height: 100%; min-height: 20em; font-family: var(--look-font, system-ui, sans-serif); font-size: var(--pfv-font, 14px); color: var(--text); }
+.pfv [hidden] { display: none !important; }
+.pfv button.link { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; padding: .2em .3em; }
+.pfv input, .pfv select, .pfv textarea, .pfv-dialog input, .pfv-dialog select, .pfv-dialog textarea { font: inherit; padding: .4em; background: var(--field); color: var(--field-text); border: 1px solid var(--accent); border-radius: 3px; box-sizing: border-box; }
+.pfv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; padding: .3em .6em; background: var(--header); color: var(--header-text); }
+.pfv-bar .grow { flex: 1; }
+.pfv-bar .sep { width: 1px; align-self: stretch; background: currentColor; opacity: .3; margin: 0 .2em; }
+.pfv-bar input[type=search] { width: 14em; max-width: 40vw; }
+.pfv-bar button:disabled { opacity: .45; cursor: default; }
+.pfv .narrow { display: none; }
+.pfv-menu { position: relative; display: inline-block; }
+.pfv-menu ul { position: absolute; left: 0; top: 100%; z-index: 30; margin: .2em 0 0; padding: .2em 0; list-style: none; min-width: 14em; max-height: 60vh; overflow: auto; background: var(--header, Canvas); color: var(--header-text, CanvasText); border: 1px solid currentColor; border-radius: .3em; box-shadow: 0 .3em .8em rgba(0,0,0,.3); }
+.pfv-menu button, .pfv-context button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: .45em .9em; cursor: pointer; white-space: nowrap; }
+.pfv-menu button:hover, .pfv-menu button:focus, .pfv-context button:hover, .pfv-context button:focus { background: rgba(127,127,127,.25); outline: none; }
+.pfv-menu button:disabled, .pfv-context button:disabled { opacity: .45; cursor: default; }
+.pfv-menu hr, .pfv-context hr { border: 0; border-top: 1px solid currentColor; opacity: .3; margin: .2em 0; }
+.pfv-path { display: flex; flex-wrap: wrap; align-items: center; gap: .1em; padding: .25em .6em; background: var(--field); color: var(--field-text); border-bottom: 1px solid var(--accent); }
+.pfv-path button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: .1em .35em; border-radius: 3px; }
+.pfv-path button:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.pfv-path .slash { opacity: .5; }
+.pfv-status { min-height: 1.4em; padding: 0 .6em; font-weight: 600; }
+.pfv-status.error { color: var(--bad, #b3261e); }
+.pfv-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 15em 1fr; background: var(--field); color: var(--field-text); }
+.pfv-places { overflow: auto; padding: .4em; border-right: 1px solid var(--accent); }
+.pfv-places h3 { margin: .6em 0 .2em; font-size: .85em; text-transform: uppercase; opacity: .7; }
+.pfv-places ul { list-style: none; margin: 0; padding: 0; }
+.pfv-places li > div { display: flex; align-items: center; gap: .2em; padding: .25em .4em; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.pfv-places li > div:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.pfv-places li > div.current { background: var(--selection); color: var(--selection-text); }
+.pfv-places li ul { padding-left: 1em; }
+.pfv-places .twist { width: 1.1em; text-align: center; opacity: .7; flex: none; }
+.pfv-places .label { overflow: hidden; text-overflow: ellipsis; }
+.pfv-places .x { margin-left: auto; opacity: .6; }
+.pfv-main { overflow: auto; position: relative; }
+.pfv-main.drop { outline: 3px dashed var(--accent); outline-offset: -6px; }
+.pfv-table { width: 100%; border-collapse: collapse; }
+.pfv-table th { position: sticky; top: 0; text-align: left; padding: .35em .6em; background: var(--header); color: var(--header-text); cursor: pointer; user-select: none; white-space: nowrap; }
+.pfv-table th.num, .pfv-table td.num { text-align: right; }
+.pfv-table td { padding: .25em .6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30em; border-bottom: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.pfv-table td.name { width: 100%; }
+.pfv-table tr { cursor: default; }
+.pfv-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.pfv-table tbody tr.selected { background: var(--selection); color: var(--selection-text); }
+.pfv-table tr.hidden-file td { opacity: .6; }
+.pfv-table tr.dragover td { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pfv-table .icon { display: inline-block; width: 1.4em; text-align: center; }
+.pfv-empty { padding: 2em; opacity: .7; }
+.pfv-context { position: fixed; z-index: 40; min-width: 13em; padding: .2em 0; background: var(--header, Canvas); color: var(--header-text, CanvasText); border: 1px solid currentColor; border-radius: .3em; box-shadow: 0 .3em .8em rgba(0,0,0,.3); }
+
+.pfv-dialog { background: var(--gradient); color: var(--text); border: 1px solid var(--accent); border-radius: 8px; padding: 1em 1.4em; width: min(44em, 94vw); box-shadow: 0 10px 40px rgba(0, 0, 0, .5); font-family: var(--look-font, system-ui, sans-serif); }
+.pfv-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.pfv-dialog form { display: grid; gap: .5em; }
+.pfv-dialog h2 { margin: 0; overflow-wrap: anywhere; }
+.pfv-dialog label { display: grid; gap: .2em; }
+.pfv-dialog label.inline { display: flex; align-items: center; gap: .5em; }
+.pfv-dialog textarea { width: 100%; resize: vertical; font-family: var(--look-mono, ui-monospace, monospace); }
+.pfv-dialog .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .3em 0 0; }
+.pfv-dialog .bar .grow { flex: 1; font-weight: 600; }
+.pfv-dialog .error { color: var(--bad, #b3261e); font-weight: 600; }
+.pfv-dialog .row { display: flex; gap: .4em; }
+.pfv-dialog .row > * { flex: 1; min-width: 0; }
+.pfv-dialog img.preview { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; }
+.pfv-dialog dl { display: grid; grid-template-columns: max-content 1fr; gap: .1em .8em; margin: 0; }
+.pfv-dialog dt { font-weight: 700; opacity: .8; }
+.pfv-dialog dd { margin: 0; overflow-wrap: anywhere; }
+.pfv-dialog ul.found { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; border: 1px solid var(--accent); border-radius: 4px; }
+.pfv-dialog ul.found li { padding: .25em .5em; cursor: pointer; display: flex; justify-content: space-between; gap: .6em; }
+.pfv-dialog ul.found li:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.pfv-dialog .progress { min-height: 1.4em; }
+body.pfv-compact .pfv-table td { padding: .1em .5em; }
+
+@media (max-width: 800px) {
+	.pfv .narrow { display: inline-block; }
+	.pfv-panes { grid-template-columns: 1fr; }
+	.pfv-places { display: none; }
+	.pfv-panes.show-places .pfv-places { display: block; }
+	.pfv-panes.show-places .pfv-main { display: none; }
+	.pfv-table .optional { display: none; }
+}
