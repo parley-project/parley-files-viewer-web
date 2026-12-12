@@ -21,7 +21,8 @@
 		var selected = {};            // names in the table that are selected
 		var anchor = null;
 		var sortKey = 'name', sortDir = 1;
-		var showHidden = false;
+		var showHidden = false;      // hidden files (names starting with a dot): off until the user turns them on in the Go menu
+		try { showHidden = window.localStorage.getItem('parley.files.hidden') === 'show'; } catch (e) { /* no storage: off */ }
 		var clipboard = null;         // { v, path, names, cut }
 		var favorites = [];
 		var treeCache = {};           // volume + path -> loaded folder names
@@ -36,10 +37,7 @@
 						apply: function (value) { host.style.setProperty('--pfv-font', value + 'px'); } },
 					{ key: 'density', label: 'File list', type: 'choice', default: 'comfortable',
 						options: [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }],
-						apply: function (value) { document.body.classList.toggle('pfv-compact', value === 'compact'); } },
-					{ key: 'hidden', label: 'Hidden files', type: 'choice', default: 'hide',
-						options: [{ value: 'hide', label: 'Hide them' }, { value: 'show', label: 'Show them' }],
-						apply: function (value) { showHidden = value === 'show'; if (volume) { render(); } } }
+						apply: function (value) { document.body.classList.toggle('pfv-compact', value === 'compact'); } }
 				]
 			});
 		}
@@ -178,6 +176,11 @@
 
 		function buildGo(list) {
 			item(list, 'Home (top of ' + (current() ? current().name : '') + ')', function () { open(volume, '/'); });
+			item(list, showHidden ? 'Hide hidden files' : 'Show hidden files', function () {
+				showHidden = !showHidden;
+				try { window.localStorage.setItem('parley.files.hidden', showHidden ? 'show' : 'hide'); } catch (e) { /* kept for this visit only */ }
+				if (volume) { open(volume, path); }
+			});
 			if (session.hasFavorites) {
 				list.appendChild(el('li', { role: 'none' }, [el('hr')]));
 				item(list, 'Add this folder to Favorites…', addFavorite);
