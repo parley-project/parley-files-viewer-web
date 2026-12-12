@@ -635,8 +635,11 @@
 				var d = dialog(e.name || leaf(target), [area], bar2([msg, save, button('Download', function () { downloadOne(target); }), button('Close', function () { d.close(); })]));
 				area.focus();
 			}, function (err) {
-				// not text, or too big: download it
-				failed(err);
+				if (err.status === 415) {
+					// not text, or too big to edit here: offer to download it
+					var d = dialog(e.name || leaf(target), [el('p', { text: err.message + '.' }), el('p', { text: 'Do you want to download it?' })],
+						bar2([el('span', { class: 'grow' }), button('Download', function () { d.close(); downloadOne(target); }), button('Cancel', function () { d.close(); })]));
+				} else { failed(err); }
 			});
 		}
 

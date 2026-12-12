@@ -226,6 +226,16 @@ public class FilesServletTest {
 	}
 
 	@Test
+	public void aFileThatIsNotTextIsRefusedAs415SoThePageCanOfferToDownloadIt() throws Exception {
+		Files.write(new File(home, "data.bin").toPath(), new byte[] { 0, 1, 2, (byte) 0xff, 0 });
+		HttpResponse<String> r = get("text?v=r0&path=/data.bin", "tony");
+		assertEquals(415, r.statusCode());
+		assertTrue(r.body().contains("data.bin"));
+		assertEquals(200, get("text?v=r0&path=/a.txt", "tony").statusCode());
+		assertEquals(404, get("text?v=r0&path=/missing.txt", "tony").statusCode());
+	}
+
+	@Test
 	public void nothingLeadsOutOfTheTopFolder() throws Exception {
 		assertEquals(400, get("download?v=r0&path=/../secret.txt", "tony").statusCode());
 		assertEquals(400, get("list?v=r0&path=/docs/../..", "tony").statusCode());

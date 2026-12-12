@@ -416,7 +416,12 @@ public final class FilesServlet extends HttpServlet {
 	private void text(Context c) throws IOException, ApiException {
 		Volume v = c.volume(c.param("v"));
 		FileSource f = existing(v, Paths.clean(c.param("path")));
-		FileOperations.Text t = FileOperations.readText(f, settings.getMaxEditKb()*1024);
+		FileOperations.Text t;
+		try {
+			t = FileOperations.readText(f, settings.getMaxEditKb()*1024);
+		} catch (FileOperations.NotText e) {
+			throw new ApiException(415, message(e));
+		}
 		send(c.resp, 200, ParleyJson.object().put("text", t.text).put("modified", t.modified).put("length", t.length)
 				.put("readOnly", v.readOnly).build());
 	}

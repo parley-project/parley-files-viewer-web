@@ -306,6 +306,15 @@ final class FileOperations {
 
 	// ---------------------------------------------------------------- text
 
+	/** a file the page can't show as text: too big, or not UTF-8 text (the page offers to download it instead) */
+	static class NotText extends IOException {
+		private static final long serialVersionUID = 1L;
+
+		NotText(String message) {
+			super(message);
+		}
+	}
+
 	/** the text of a file, and the time it was last changed (to tell an edit that someone else has changed under it) */
 	static final class Text {
 		final String text;
@@ -326,7 +335,7 @@ final class FileOperations {
 		}
 		long length = f.length();
 		if( length > maxBytes ) {
-			throw new IOException(f.getName()+" is too big to open here ("+(length/1024)+" KB, the limit is "+(maxBytes/1024)+" KB)");
+			throw new NotText(f.getName()+" is too big to open here ("+(length/1024)+" KB, the limit is "+(maxBytes/1024)+" KB)");
 		}
 		byte[] b = new byte[(int) length];
 		try (InputStream in = f.getInputStream()) {
@@ -350,11 +359,11 @@ final class FileOperations {
 					.decode(ByteBuffer.wrap(b));
 			String ret = chars.toString();
 			if( ret.indexOf('\0') >= 0 ) {
-				throw new IOException(name+" is not a text file");
+				throw new NotText(name+" is not a text file");
 			}
 			return ret;
 		} catch (CharacterCodingException e) {
-			throw new IOException(name+" is not a UTF-8 text file");
+			throw new NotText(name+" is not a UTF-8 text file");
 		}
 	}
 
