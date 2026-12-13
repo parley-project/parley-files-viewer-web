@@ -2,6 +2,12 @@
 
 ## parley-files-viewer-web 2.0.1 (unreleased)
 
+### Fixed (2026-12-12)
+
+- **`FilesServletTest` no longer fails when it runs after `FileOperationsTest`.** Parley's file sources install the JVM's
+  one URL handler factory, so Tomcat's own registration failed with "factory already defined" and every test in the class
+  stopped in `start()`. The test turns Tomcat's registration off, as `DevServer` does.
+
 ### Added (2026-12-11: the first version)
 
 - **The Parley Files viewer in a browser, as a jar a web application plugs in** (`FilesViewerWeb.install(context, host)`):

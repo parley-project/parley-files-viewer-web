@@ -46,6 +46,7 @@ import java.util.List;
 import org.apache.catalina.Context;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.startup.Tomcat;
+import org.apache.catalina.webresources.TomcatURLStreamHandlerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -186,6 +187,9 @@ public class FilesServletTest {
 
 	@BeforeEach
 	public void start() throws Exception {
+		// Parley's file sources install the JVM's one URL handler factory (FileOperationsTest may have run first),
+		// so Tomcat must not try to register its own
+		TomcatURLStreamHandlerFactory.disable();
 		home = new File(temp, "home");
 		assertTrue(home.mkdirs());
 		Files.write(new File(home, "a.txt").toPath(), "alpha".getBytes(StandardCharsets.UTF_8));
