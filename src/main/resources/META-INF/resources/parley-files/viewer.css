@@ -85,3 +85,4 @@ body.pfv-compact .pfv-table td { padding: .1em .5em; }
 
 /* the fingerprint of a server's key: long, no spaces */
 .pfv-fingerprint { overflow-wrap: anywhere; max-width: 34em; }
+.pfv-main button.primary, button.primary { font-weight: 600; }

@@ -2,6 +2,12 @@
 
 ## parley-files-viewer-web 2.0.1 (unreleased)
 
+### Added (2026-12-18)
+
+- **A host can have the user choose a file.** `ParleyFilesViewer.mount(element, { pick: function (root, path) {...} })` adds a
+  Choose button that is on when one file is selected and calls `pick` with the name of the file system and the path of the
+  file. Without `pick` the viewer is as it was.
+
 ### Fixed (2026-12-12)
 
 - **`FilesServletTest` no longer fails when it runs after `FileOperationsTest`.** Parley's file sources install the JVM's

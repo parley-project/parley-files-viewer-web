@@ -167,6 +167,16 @@
 		tool('paste', 'Paste', 'Paste the cut or copied files here', paste);
 		tool('rename', 'Rename', 'Rename the selected file', renameSelected);
 		tool('delete', 'Delete', 'Delete the selected files', deleteSelected);
+		// a host that wants the user to choose a file (options.pick) gets a Choose button: it is told the name of the
+		// file system and the path of the one file that is selected; nothing else of the viewer changes
+		if (typeof options.pick === 'function') {
+			sep();
+			tool('choose', 'Choose', 'Use the selected file', function () {
+				var e = selectedEntries()[0], v = current();
+				if (e && v) { options.pick(v.name, e.path || join(path, e.name)); }
+			});
+			buttons.choose.classList.add('primary');
+		}
 		sep();
 		tool('search', 'Search', 'Search this folder and below', searchDialog);
 		menu('go', 'Go', function (list) { buildGo(list); });
@@ -422,6 +432,10 @@
 			buttons.rename.disabled = !w || n !== 1 || searching;
 			buttons.delete.disabled = !w || n === 0 || searching;
 			buttons.search.disabled = !v;
+			if (buttons.choose) {
+				var one = selectedEntries();
+				buttons.choose.disabled = !v || one.length !== 1 || one[0].kind === 'folder';
+			}
 		}
 
 		/** where a name is: in a search, its own path's folder; else the folder shown */

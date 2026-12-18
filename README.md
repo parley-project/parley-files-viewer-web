@@ -74,6 +74,16 @@ The viewer never leaves the top of a `FileRoot`: each path from the browser is r
 name with a separator is refused. Confining a user to a folder is the host's `FileSource`'s job (`ConfinedFileSource`); the
 viewer does not copy the FTP server's rules for finding a user's folder.
 
+### Choosing a file
+
+A host that wants the user to pick a file (a key store for a setting, say) passes `pick` to `mount`:
+
+```js
+ParleyFilesViewer.mount(el, { api: 'files/api/', pick: function (root, path) { /* root is the file system's name */ } });
+```
+
+The page then has a Choose button, on when one file is selected. Everything else (browse, upload ...) works as before.
+
 ## Settings
 
 Context parameters, else system properties, named `parley.files.web.NAME` (or `ViewerSettings` in code):
